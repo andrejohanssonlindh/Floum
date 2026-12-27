@@ -8,7 +8,7 @@ const SHARP_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A
 
 const COLORS = [
   'stage', 'lane', 'line', 'faint', 'felt', 'key-white', 'key-black', 'key-edge', 'key-text',
-  'right', 'right-dark', 'right-ink', 'left', 'left-dark', 'left-ink',
+  'right', 'right-dark', 'right-ink', 'left', 'left-dark', 'left-ink', 'correct', 'wrong',
 ] as const;
 export type Colors = Record<(typeof COLORS)[number], string>;
 
@@ -22,13 +22,17 @@ export interface Scene {
   hands: Record<Hand, boolean>;
   noteNames: boolean;
   fullKeyboard: boolean;
+  /** Keys the learner holds down on a connected keyboard. */
+  held: ReadonlyMap<number, 'right' | 'wrong'>;
+  /** With a keyboard connected, the learner's own notes must be as clear as the app's. */
+  learning: boolean;
   colors: Colors;
 }
 
 const noteName = (n: Note) => (n.step ? n.step + (ACCIDENTALS[n.alter] ?? '') : SHARP_NAMES[n.midi % 12]);
 
 export function draw(g: CanvasRenderingContext2D, width: number, height: number, scene: Scene, position: number) {
-  const { song, hands, noteNames, fullKeyboard, colors } = scene;
+  const { song, hands, noteNames, fullKeyboard, held, learning, colors } = scene;
   const [low, high] = keyRange(song.notes, width, fullKeyboard);
   const keys = layoutKeys(low, high, width);
   const whiteWidth = keys.get(low)!.width;
@@ -65,11 +69,11 @@ export function draw(g: CanvasRenderingContext2D, width: number, height: number,
       if (!key || key.black !== black) continue;
       const active = hands[note.hand];
       if (active && note.startSec <= position && note.endSec > position) pressed.set(note.midi, note.hand);
-      drawNote(g, note, key, y(note.endSec), y(note.startSec), active, noteNames, colors);
+      drawNote(g, note, key, y(note.endSec), y(note.startSec), active || learning, noteNames, colors);
     }
   }
 
-  drawKeyboard(g, keys, pressed, floor, keyboardHeight, colors);
+  drawKeyboard(g, keys, pressed, held, floor, keyboardHeight, colors);
   g.fillStyle = colors.felt;
   g.fillRect(0, floor - 2, width, 4);
 }
@@ -97,8 +101,35 @@ function drawNote(
   g.globalAlpha = 1;
 }
 
+/** Marks a key the learner is holding: a tick when it's right, a cross when it isn't. */
+function drawPlayed(g: CanvasRenderingContext2D, key: Key, bottom: number, right: boolean, colors: Colors) {
+  const r = Math.min(13, key.width * 0.42);
+  const x = key.x + key.width / 2;
+  const y = bottom - r - 5;
+  g.fillStyle = colors[right ? 'correct' : 'wrong'];
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+  const s = r * 0.45;
+  g.beginPath();
+  if (right) {
+    g.moveTo(x - s, y);
+    g.lineTo(x - s * 0.2, y + s * 0.8);
+    g.lineTo(x + s, y - s * 0.8);
+  } else {
+    g.moveTo(x - s, y - s);
+    g.lineTo(x + s, y + s);
+    g.moveTo(x + s, y - s);
+    g.lineTo(x - s, y + s);
+  }
+  g.strokeStyle = '#fff';
+  g.lineWidth = Math.max(1.5, r * 0.22);
+  g.stroke();
+}
+
 function drawKeyboard(
   g: CanvasRenderingContext2D, keys: Map<number, Key>, pressed: Map<number, Hand>,
+  held: Scene['held'],
   top: number, height: number, colors: Colors,
 ) {
   for (const black of [false, true]) {
@@ -113,7 +144,9 @@ function drawKeyboard(
       g.strokeStyle = colors['key-edge'];
       g.lineWidth = 1;
       g.stroke();
-      if (key.midi % 12 === 0) {
+      const played = held.get(key.midi);
+      if (played) drawPlayed(g, key, top + h, played === 'right', colors);
+      if (key.midi % 12 === 0 && !played) {
         const size = Math.max(8, Math.min(13, key.width * 0.7));
         g.fillStyle = hand ? colors[`${hand}-ink`] : colors['key-text'];
         g.font = `500 ${size}px system-ui, sans-serif`;

@@ -12,6 +12,8 @@ most notation apps can write. The scanning half will feed it later.
 - Colours the hands separately, and lets you silence one to play it yourself.
 - Follows repeats, first and second endings, D.C./D.S. jumps, ties, grace notes and tempo changes.
 - Lists measures that don't add up, which is where a scan most likely went wrong.
+- Connects to a MIDI keyboard, shows whether each key you press is right, and can wait until you play the
+  right notes. Works in Chrome, Edge and Firefox on a computer and Chrome on Android, but not in Safari or on iPhone and iPad.
 - Light and dark mode, on phone, tablet and computer.
 
 Keyboard shortcuts: Space plays and pauses, the left and right arrows move by one measure.
@@ -35,7 +37,7 @@ npm run build:single   # the whole app as one HTML file, in dist-single/
 | Folder | Job |
 | --- | --- |
 | `src/score` | Turns a MusicXML file into a `Song`: notes in seconds, bars, and issues to check |
-| `src/player` | Keeps time and makes the sound |
+| `src/player` | Keeps time, makes the sound, and follows what you play on a MIDI keyboard |
 | `src/ui` | Draws the notes and keyboard, and the controls |
 | `src/examples` | Example songs, written by `npm run examples` |
 

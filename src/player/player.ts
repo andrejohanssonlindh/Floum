@@ -25,6 +25,10 @@ export class Player {
   private synth?: Synth;
   private position = -LEAD_IN;
   private anchor = 0;
+  /** The music holds here until the limit moves. */
+  private limit = Infinity;
+  /** Called when the position jumps, or the song or hands change. */
+  onMove?: () => void;
   private nextNote = 0;
   private voices: { end: number; hand: Hand; voice: Voice }[] = [];
   private timer?: ReturnType<typeof setInterval>;
@@ -48,16 +52,29 @@ export class Player {
     this.seek(-LEAD_IN);
   }
 
+  get notes() {
+    return this.song?.notes ?? [];
+  }
+
   /** Where the music is now. */
   now(): number {
     if (!this.state.playing || !this.ctx) return this.position;
-    return this.position + (this.ctx.currentTime - this.anchor) * this.state.speed;
+    return Math.min(this.position + (this.ctx.currentTime - this.anchor) * this.state.speed, this.limit);
+  }
+
+  /** Holds the music at a position; undefined lets it run on. */
+  setLimit(position = Infinity) {
+    this.position = this.now();
+    this.anchor = this.ctx?.currentTime ?? 0;
+    this.limit = position;
+    if (this.state.playing) this.tick();
   }
 
   /** Where the picture should be: held back to match when the speaker is actually heard. */
   heard(): number {
-    const latency = this.state.playing ? this.ctx?.outputLatency || 0 : 0;
-    return this.now() - latency * this.state.speed;
+    const now = this.now();
+    if (!this.state.playing || now >= this.limit) return now;
+    return now - (this.ctx?.outputLatency || 0) * this.state.speed;
   }
 
   async play() {
@@ -104,7 +121,9 @@ export class Player {
     this.silence();
     this.position = Math.min(Math.max(position, -LEAD_IN), this.song.durationSec);
     this.anchor = this.ctx?.currentTime ?? 0;
+    this.limit = Infinity;
     this.findNextNote();
+    this.onMove?.();
   }
 
   setSpeed(speed: number) {
@@ -116,6 +135,7 @@ export class Player {
   setHand(hand: Hand, on: boolean) {
     if (!on) this.silence(hand);
     this.update({ hands: { ...this.state.hands, [hand]: on } });
+    this.onMove?.();
   }
 
   setSound(sound: boolean) {
@@ -155,7 +175,7 @@ export class Player {
     });
     for (; this.nextNote < song.notes.length; this.nextNote++) {
       const note = song.notes[this.nextNote];
-      if (note.startSec > horizon) break;
+      if (note.startSec > horizon || note.startSec >= this.limit) break;
       if (!hands[note.hand]) continue;
       const voice = synth.press(note.midi, Math.max(audioTime(note.startSec), ctx.currentTime));
       this.voices.push({ end: note.endSec, hand: note.hand, voice });

@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { examples } from './examples';
+import { MidiKeyboard, type MidiStatus } from './player/midi';
 import { Player } from './player/player';
+import { Practice } from './player/practice';
 import { scoreText } from './score/file';
 import { parseMusicXml, ScoreError } from './score/musicxml';
 import type { Song } from './score/types';
@@ -10,8 +12,21 @@ import { Stage } from './ui/Stage';
 import { Transport } from './ui/Transport';
 
 const player = new Player();
+const practice = new Practice(player);
+const keyboard = new MidiKeyboard(
+  (midi, down) => (down ? practice.press(midi) : practice.release(midi)),
+  () => practice.releaseAll(),
+);
 const firstSong = parseMusicXml(examples[0].xml);
 player.load(firstSong);
+
+const MIDI_HELP: Record<MidiStatus, string> = {
+  off: 'Plug in a digital piano with USB, or pair it with Bluetooth, to see whether you hit the right notes.',
+  unsupported: "This browser can't use MIDI keyboards. Chrome, Edge and Firefox can on a computer, and Chrome can on Android. No browser on iPhone or iPad can.",
+  refused: "The browser didn't allow access to MIDI keyboards. Allow it in the site settings, then try again. If Floum is shown inside another page, open it on its own instead.",
+  'no-keyboard': "No keyboard found yet. Turn it on and plug it in, and it will connect by itself.",
+  connected: '',
+};
 
 export function App() {
   const [score, setScore] = useState<{ xml: string; song: Song }>({ xml: examples[0].xml, song: firstSong });
@@ -20,7 +35,10 @@ export function App() {
   const [settings, changeSettings] = useSettings();
   const { playing, sound, hands } = useSyncExternalStore(player.subscribe, player.getState);
   const { song } = score;
+  const midi = useSyncExternalStore(keyboard.subscribe, keyboard.getState);
+  const learning = midi.status === 'connected';
   useWakeLock(playing);
+  useEffect(() => practice.setWait(learning && settings.wait), [learning, settings.wait]);
 
   const show = (xml: string, options?: Parameters<typeof parseMusicXml>[1]) => {
     const next = parseMusicXml(xml, options);
@@ -98,7 +116,8 @@ export function App() {
       </header>
 
       <Stage player={player} song={song} hands={hands}
-        noteNames={settings.noteNames} fullKeyboard={settings.fullKeyboard} />
+        noteNames={settings.noteNames} fullKeyboard={settings.fullKeyboard}
+        held={practice.held} learning={learning} />
       <Transport player={player} song={song} />
 
       {panel === 'songs' && (
@@ -139,6 +158,21 @@ export function App() {
           <Check id="note-names" label="Show note names" checked={settings.noteNames} onChange={(noteNames) => changeSettings({ noteNames })} />
           <Check id="full-keyboard" label="Show all 88 keys" checked={settings.fullKeyboard} onChange={(fullKeyboard) => changeSettings({ fullKeyboard })} />
           <Check id="sound" label="Play sound" checked={sound} onChange={(on) => player.setSound(on)} />
+          <fieldset className="midi">
+            <legend>Your keyboard</legend>
+            {!learning && (
+              <button onClick={() => void keyboard.connect()}>Connect a MIDI keyboard</button>
+            )}
+            <p className="hint" role="status">
+              {learning ? `Connected: ${midi.names.join(', ')}.` : MIDI_HELP[midi.status]}
+            </p>
+            {learning && (
+              <>
+                <Check id="wait" label="Wait for me to play the right notes" checked={settings.wait} onChange={(wait) => changeSettings({ wait })} />
+                <p className="hint">Turn Left or Right off to play that hand yourself while the app plays the other. With both on, you play both.</p>
+              </>
+            )}
+          </fieldset>
           {song.parts.length > 1 && (
             <fieldset>
               <legend>Instruments shown</legend>

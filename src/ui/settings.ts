@@ -6,10 +6,12 @@ export interface Settings {
   theme: Theme;
   noteNames: boolean;
   fullKeyboard: boolean;
+  /** Pause at each note until it is played on the connected keyboard. */
+  wait: boolean;
 }
 
 const KEY = 'floum.settings';
-const DEFAULTS: Settings = { theme: 'system', noteNames: true, fullKeyboard: false };
+const DEFAULTS: Settings = { theme: 'system', noteNames: true, fullKeyboard: false, wait: true };
 
 // Storage can be missing or blocked, for example in private browsing; the defaults do then.
 function load(): Settings {
