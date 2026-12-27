@@ -7,5 +7,7 @@ export default defineConfig(({ mode }) => ({
   base: './',
   plugins: mode === 'single' ? [react(), viteSingleFile()] : [react()],
   build: { outDir: mode === 'single' ? 'dist-single' : 'dist' },
+  // The scanning server, started on its own while developing.
+  server: { proxy: { '/api': 'http://localhost:8000' } },
   test: { environment: 'jsdom' },
 }));

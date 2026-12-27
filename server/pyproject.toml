@@ -1,0 +1,22 @@
+[project]
+name = "floum-scan"
+version = "0.1.0"
+description = "Reads photos and PDFs of sheet music into MusicXML for Floum"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "homr[cpu]==1.0.0",
+  "fastapi>=0.169,<1",
+  "uvicorn>=0.58,<1",
+  "python-multipart>=0.0.37",
+  "pillow>=12.1.1,<14",
+  "pypdfium2>=4,<6",
+]
+
+[dependency-groups]
+dev = ["pytest>=9", "httpx2"]
+
+[tool.setuptools]
+packages = ["floum_scan"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

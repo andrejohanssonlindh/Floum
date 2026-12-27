@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { examples } from './examples';
 import { Microphone, type MicStatus } from './player/microphone';
 import { MidiKeyboard, type MidiStatus } from './player/midi';
@@ -6,6 +6,9 @@ import { Player } from './player/player';
 import { Practice } from './player/practice';
 import { scoreText } from './score/file';
 import { parseMusicXml, ScoreError } from './score/musicxml';
+import { ReviewScan } from './scan/ReviewScan';
+import { ScanPages } from './scan/ScanPages';
+import { useScan } from './scan/useScan';
 import type { Song } from './score/types';
 import { Dialog } from './ui/Dialog';
 import { useSettings, useWakeLock, type Theme } from './ui/settings';
@@ -48,8 +51,8 @@ const MIC_HELP: Record<MicStatus, string> = {
 };
 
 export function App() {
-  const [score, setScore] = useState<{ xml: string; song: Song }>({ xml: examples[0].xml, song: firstSong });
-  const [panel, setPanel] = useState<'songs' | 'settings' | 'issues'>();
+  const [score, setScore] = useState<{ xml: string; song: Song; scanned?: boolean }>({ xml: examples[0].xml, song: firstSong });
+  const [panel, setPanel] = useState<'songs' | 'scan' | 'review' | 'settings' | 'issues'>();
   const [error, setError] = useState('');
   const [settings, changeSettings] = useSettings();
   const { playing, sound, hands } = useSyncExternalStore(player.subscribe, player.getState);
@@ -67,6 +70,30 @@ export function App() {
     player.load(next);
     setScore({ xml, song: next });
     setError('');
+  };
+
+  const scan = useScan((xml, isNew) => {
+    // A correction or a new tempo keeps the learner's place in the song.
+    const place = isNew ? undefined : player.now() / song.durationSec;
+    const next = parseMusicXml(xml, { fallbackTitle: 'Scanned music', parts: isNew ? undefined : song.selectedParts });
+    player.load(next);
+    if (place !== undefined && place > 0) player.seek(place * next.durationSec);
+    setScore({ xml, song: next, scanned: true });
+    setError('');
+  });
+  const corrected = useMemo(() => {
+    const measures = score.scanned ? scan.review?.changes.filter((c) => c.replace && c.status !== 'undone') : undefined;
+    return new Set(measures?.map((c) => scan.review!.scan.readings[c.measure].number));
+  }, [score.scanned, scan.review]);
+  const toCheck = song.issues.length +
+    (score.scanned && scan.review ? scan.review.unsure.length + scan.review.changes.filter((c) => c.status === 'new').length : 0);
+
+  const saveScore = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([score.xml], { type: 'application/vnd.recordare.musicxml+xml' }));
+    link.download = `${song.title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'Scanned music'}.musicxml`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   };
 
   const openFile = async (file: File | undefined) => {
@@ -135,7 +162,11 @@ export function App() {
           <h1>{song.title}</h1>
           <p>{song.composer}</p>
         </div>
-        {song.issues.length > 0 && (
+        {score.scanned ? (
+          <button className={toCheck ? 'warn' : undefined} onClick={() => setPanel('review')}>
+            {toCheck ? `${toCheck} to check` : 'Scan'}
+          </button>
+        ) : song.issues.length > 0 && (
           <button className="warn" onClick={() => setPanel('issues')}>
             {song.issues.length} to check
           </button>
@@ -147,17 +178,21 @@ export function App() {
 
       <Stage player={player} song={song} hands={hands}
         noteNames={settings.noteNames} fullKeyboard={settings.fullKeyboard}
-        held={practice.held} learning={learning} />
+        held={practice.held} learning={learning} corrected={corrected} />
       <Transport player={player} song={song} />
 
       {panel === 'songs' && (
         <Dialog title="Songs" onClose={() => { setPanel(undefined); setError(''); }}>
-          <label className="file">
+          <button className="main" onClick={() => { setPanel('scan'); setError(''); }}>Scan sheet music</button>
+          <label className="file more">
             Open a MusicXML file
             <input id="score-file" type="file" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
           {error && <p className="error" role="alert">{error}</p>}
-          <p className="hint">Files ending in .musicxml, .mxl or .xml, from MuseScore and most notation apps. Your file stays on this device.</p>
+          <p className="hint">Files ending in .musicxml, .mxl or .xml, from MuseScore and most notation apps. These files stay on this device.</p>
+          {scan.review && !score.scanned && (
+            <button onClick={() => { scan.reopen(); setPanel(undefined); }}>Back to your scan</button>
+          )}
           <h3>Examples</h3>
           <ul className="songs">
             {examples.map((s) => (
@@ -168,6 +203,18 @@ export function App() {
               </li>
             ))}
           </ul>
+        </Dialog>
+      )}
+
+      {panel === 'scan' && (
+        <Dialog title="Scan sheet music" onClose={() => { scan.cancelRead(); setPanel((p) => (p === 'scan' ? undefined : p)); }}>
+          <ScanPages scan={scan} onDone={() => setPanel('review')} />
+        </Dialog>
+      )}
+
+      {panel === 'review' && score.scanned && scan.review && (
+        <Dialog title="Your scan" onClose={() => setPanel(undefined)}>
+          <ReviewScan state={scan} issues={song.issues} tempo={song.tempo} onSave={saveScore} />
         </Dialog>
       )}
 

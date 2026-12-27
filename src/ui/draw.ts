@@ -8,7 +8,7 @@ const SHARP_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A
 
 const COLORS = [
   'stage', 'lane', 'line', 'faint', 'felt', 'key-white', 'key-black', 'key-edge', 'key-text',
-  'right', 'right-dark', 'right-ink', 'left', 'left-dark', 'left-ink', 'correct', 'wrong',
+  'right', 'right-dark', 'right-ink', 'left', 'left-dark', 'left-ink', 'correct', 'wrong', 'accent-text',
 ] as const;
 export type Colors = Record<(typeof COLORS)[number], string>;
 
@@ -26,13 +26,15 @@ export interface Scene {
   held: ReadonlyMap<number, 'right' | 'wrong'>;
   /** With a keyboard connected, the learner's own notes must be as clear as the app's. */
   learning: boolean;
+  /** Printed numbers of measures where a scan was corrected. */
+  corrected: ReadonlySet<string>;
   colors: Colors;
 }
 
 const noteName = (n: Note) => (n.step ? n.step + (ACCIDENTALS[n.alter] ?? '') : SHARP_NAMES[n.midi % 12]);
 
 export function draw(g: CanvasRenderingContext2D, width: number, height: number, scene: Scene, position: number) {
-  const { song, hands, noteNames, fullKeyboard, held, learning, colors } = scene;
+  const { song, hands, noteNames, fullKeyboard, held, learning, corrected, colors } = scene;
   const [low, high] = keyRange(song.notes, width, fullKeyboard);
   const keys = layoutKeys(low, high, width);
   const whiteWidth = keys.get(low)!.width;
@@ -55,8 +57,9 @@ export function draw(g: CanvasRenderingContext2D, width: number, height: number,
     if (at > floor) continue;
     g.fillStyle = colors.line;
     g.fillRect(0, Math.round(at), width, 1);
-    g.fillStyle = colors.faint;
-    g.fillText(bar.number, 6, at - 5);
+    const mark = corrected.has(bar.number);
+    g.fillStyle = colors[mark ? 'accent-text' : 'faint'];
+    g.fillText(mark ? `${bar.number} corrected` : bar.number, 6, at - 5);
   }
 
   const pressed = new Map<number, Hand>();
