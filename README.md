@@ -14,6 +14,7 @@ most notation apps can write. The scanning half will feed it later.
 - Lists measures that don't add up, which is where a scan most likely went wrong.
 - Connects to a MIDI keyboard, shows whether each key you press is right, and can wait until you play the
   right notes. Works in Chrome, Edge and Firefox on a computer and Chrome on Android, but not in Safari or on iPhone and iPad.
+- Can listen to any piano through the microphone instead. The sound is analysed on the device.
 - Light and dark mode, on phone, tablet and computer.
 
 Keyboard shortcuts: Space plays and pauses, the left and right arrows move by one measure.
@@ -43,6 +44,16 @@ npm run build:single   # the whole app as one HTML file, in dist-single/
 
 Each note remembers the printed measure it came from (`Note.source`), so a later step can correct a
 weak reading in the score and show the result.
+
+## How the microphone listens
+
+The score says which keys to expect, so `src/player/ear.ts` only checks whether those keys were struck. It looks
+for each key's harmonics among the tones that are new in the last quarter of a second. This answers in about a
+tenth of a second and needs no download. A general transcriber such as Spotify's Basic Pitch would also name
+unexpected notes, but it works on two seconds of sound at a time.
+
+It confirms right notes and doesn't mark wrong ones. A wrong note inside a chord can go unnoticed, most often
+when it is an octave off.
 
 ## Music in this repository
 

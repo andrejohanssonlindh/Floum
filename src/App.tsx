@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { examples } from './examples';
+import { Microphone, type MicStatus } from './player/microphone';
 import { MidiKeyboard, type MidiStatus } from './player/midi';
 import { Player } from './player/player';
 import { Practice } from './player/practice';
@@ -17,6 +18,15 @@ const keyboard = new MidiKeyboard(
   (midi, down) => (down ? practice.press(midi) : practice.release(midi)),
   () => practice.releaseAll(),
 );
+/** The microphone hears a key being struck but not let go, so its mark is shown for this long. */
+const MARK_MS = 400;
+const microphone = new Microphone(
+  () => practice.wanted(),
+  (midi) => {
+    practice.press(midi, true);
+    setTimeout(() => practice.release(midi), MARK_MS);
+  },
+);
 const firstSong = parseMusicXml(examples[0].xml);
 player.load(firstSong);
 
@@ -28,6 +38,15 @@ const MIDI_HELP: Record<MidiStatus, string> = {
   connected: '',
 };
 
+const MIC_HELP: Record<MicStatus, string> = {
+  off: 'Works with any piano, but less exactly than a cable: it can miss a wrong note inside a chord. The sound stays on this device.',
+  starting: 'Waiting for permission to use the microphone.',
+  unsupported: "This browser can't use the microphone here.",
+  refused: 'The microphone was not allowed. Allow it in the site settings, then try again.',
+  'not-found': 'No microphone was found.',
+  listening: "Listening. The app's own sound is off so that only your piano is heard. With headphones you can turn it back on.",
+};
+
 export function App() {
   const [score, setScore] = useState<{ xml: string; song: Song }>({ xml: examples[0].xml, song: firstSong });
   const [panel, setPanel] = useState<'songs' | 'settings' | 'issues'>();
@@ -36,7 +55,10 @@ export function App() {
   const { playing, sound, hands } = useSyncExternalStore(player.subscribe, player.getState);
   const { song } = score;
   const midi = useSyncExternalStore(keyboard.subscribe, keyboard.getState);
-  const learning = midi.status === 'connected';
+  const mic = useSyncExternalStore(microphone.subscribe, microphone.getStatus);
+  const listening = mic === 'listening';
+  const connected = midi.status === 'connected';
+  const learning = connected || listening;
   useWakeLock(playing);
   useEffect(() => practice.setWait(learning && settings.wait), [learning, settings.wait]);
 
@@ -59,6 +81,13 @@ export function App() {
       setPanel('songs');
     }
   };
+
+  // The app's own sound would reach the microphone and be taken for the learner's.
+  useEffect(() => {
+    if (!listening) return;
+    player.setSound(false);
+    return () => player.setSound(true);
+  }, [listening]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,6 +140,7 @@ export function App() {
             {song.issues.length} to check
           </button>
         )}
+        {listening && <span className="listening">Listening</span>}
         <button onClick={() => setPanel('songs')}>Songs</button>
         <button onClick={() => setPanel('settings')}>Settings</button>
       </header>
@@ -158,18 +188,24 @@ export function App() {
           <Check id="note-names" label="Show note names" checked={settings.noteNames} onChange={(noteNames) => changeSettings({ noteNames })} />
           <Check id="full-keyboard" label="Show all 88 keys" checked={settings.fullKeyboard} onChange={(fullKeyboard) => changeSettings({ fullKeyboard })} />
           <Check id="sound" label="Play sound" checked={sound} onChange={(on) => player.setSound(on)} />
-          <fieldset className="midi">
-            <legend>Your keyboard</legend>
-            {!learning && (
-              <button onClick={() => void keyboard.connect()}>Connect a MIDI keyboard</button>
+          <fieldset className="piano">
+            <legend>Your piano</legend>
+            {connected ? (
+              <p className="hint" role="status">Connected: {midi.names.join(', ')}.</p>
+            ) : (
+              <>
+                <button onClick={() => void keyboard.connect()}>Connect a MIDI keyboard</button>
+                <p className="hint" role="status">{MIDI_HELP[midi.status]}</p>
+                <button disabled={mic === 'starting'} onClick={() => (listening ? microphone.stop() : void microphone.start())}>
+                  {listening ? 'Stop the microphone' : 'Use the microphone'}
+                </button>
+                <p className="hint" role="status">{MIC_HELP[mic]}</p>
+              </>
             )}
-            <p className="hint" role="status">
-              {learning ? `Connected: ${midi.names.join(', ')}.` : MIDI_HELP[midi.status]}
-            </p>
             {learning && (
               <>
                 <Check id="wait" label="Wait for me to play the right notes" checked={settings.wait} onChange={(wait) => changeSettings({ wait })} />
-                <p className="hint">Turn Left or Right off to play that hand yourself while the app plays the other. With both on, you play both.</p>
+                <p className="hint">Turn Left or Right off to play only that hand. With both on, you play both.</p>
               </>
             )}
           </fieldset>

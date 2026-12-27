@@ -5,6 +5,8 @@ import type { Player } from './player';
 const CHORD_SEC = 0.04;
 /** How far from its written time a note may be played and still count, in real seconds. */
 const TOLERANCE_SEC = 0.3;
+/** Share of a larger chord that is enough by ear, where notes can hide behind each other. */
+const ENOUGH_BY_EAR = 0.6;
 
 export interface Step {
   time: number;
@@ -63,8 +65,9 @@ export class Practice {
     this.player.setLimit(this.wait ? this.steps[this.next]?.time : undefined);
   }
 
-  press(midi: number) {
-    this.held.set(midi, this.judge(midi) ? 'right' : 'wrong');
+  /** `byEar` is for keys heard by the microphone, which can't pick out every note of a big chord. */
+  press(midi: number, byEar = false) {
+    this.held.set(midi, this.judge(midi, byEar) ? 'right' : 'wrong');
   }
 
   release(midi: number) {
@@ -75,16 +78,26 @@ export class Practice {
     this.held.clear();
   }
 
-  private judge(midi: number): boolean {
+  /** The keys that would count as right at this moment. */
+  wanted(): Set<number> {
+    if (!this.player.state.playing) return new Set();
     const now = this.player.now();
     const reach = TOLERANCE_SEC * this.player.state.speed;
-    if (!this.wait) return this.steps.some((s) => Math.abs(s.time - now) <= reach && s.keys.has(midi));
-
+    if (!this.wait) {
+      return new Set(this.steps.filter((s) => Math.abs(s.time - now) <= reach).flatMap((s) => [...s.keys]));
+    }
     const step = this.steps[this.next];
+    if (!step || step.time - now > reach) return new Set();
+    return new Set([...step.keys].filter((midi) => !this.done.has(midi)));
+  }
+
+  private judge(midi: number, byEar: boolean): boolean {
     // Pressing far too early doesn't count, or the music could be rushed through in silence.
-    if (!step || step.time - now > reach || !step.keys.has(midi)) return false;
+    if (!this.wanted().has(midi)) return false;
+    if (!this.wait) return true;
     this.done.add(midi);
-    if (this.done.size === step.keys.size) {
+    const { size } = this.steps[this.next].keys;
+    if (this.done.size >= (byEar && size > 2 ? Math.ceil(size * ENOUGH_BY_EAR) : size)) {
       this.next++;
       this.done.clear();
       this.updateLimit();
