@@ -1,0 +1,48 @@
+# Floum
+
+Learn piano from sheet music. Notes fall toward a keyboard, with their timing and length taken from the score.
+
+This is the playing half of the project. It reads MusicXML, the format that sheet music scanners and
+most notation apps can write. The scanning half will feed it later.
+
+## What it does
+
+- Opens `.musicxml`, `.xml` and `.mxl` files. Files are read in the browser and never uploaded.
+- Plays the score with a built-in sound, at 20% to 150% speed.
+- Colours the hands separately, and lets you silence one to play it yourself.
+- Follows repeats, first and second endings, D.C./D.S. jumps, ties, grace notes and tempo changes.
+- Lists measures that don't add up, which is where a scan most likely went wrong.
+- Light and dark mode, on phone, tablet and computer.
+
+Keyboard shortcuts: Space plays and pauses, the left and right arrows move by one measure.
+
+On an iPhone, the ring/silent switch can also silence the app.
+
+## Run it
+
+Needs Node.js 22 or newer.
+
+```sh
+npm install
+npm run dev            # start it locally
+npm test               # run the tests
+npm run build          # website, in dist/
+npm run build:single   # the whole app as one HTML file, in dist-single/
+```
+
+## How it fits together
+
+| Folder | Job |
+| --- | --- |
+| `src/score` | Turns a MusicXML file into a `Song`: notes in seconds, bars, and issues to check |
+| `src/player` | Keeps time and makes the sound |
+| `src/ui` | Draws the notes and keyboard, and the controls |
+| `src/examples` | Example songs, written by `npm run examples` |
+
+Each note remembers the printed measure it came from (`Note.source`), so a later step can correct a
+weak reading in the score and show the result.
+
+## Music in this repository
+
+Only add music that is in the public domain, in an edition that is free to share. The examples were typed
+in from scratch in `scripts/make-examples.mjs`. Open your own copies of other music from your device instead.

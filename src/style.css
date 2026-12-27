@@ -1,0 +1,103 @@
+:root {
+  color-scheme: light;
+  --stage: #ffffff; --lane: #f2f2f4; --line: #d3d3d9; --faint: #6d6b74;
+  --bar: #f7f7f8; --ink: #1d1b20; --soft: #5f5c66; --edge: #cfced5; --button: #ffffff;
+  --felt: #a3182f; --accent: #a3182f; --accent-ink: #ffffff;
+  --key-white: #ffffff; --key-black: #26242a; --key-edge: #a9a7b0; --key-text: #5f5c66;
+  --right: #2f6fd6; --right-dark: #1c4c9e; --right-ink: #ffffff;
+  --left: #f0913e; --left-dark: #c0621a; --left-ink: #22130a;
+}
+/* The dark colours appear twice: for the device's setting, and for the choice made in the app. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+  color-scheme: dark;
+  --stage: #19171b; --lane: #131114; --line: #3b373f; --faint: #96919c;
+  --bar: #232026; --ink: #f3f1f5; --soft: #b3aeb9; --edge: #4a4550; --button: #2f2b33;
+  --felt: #c4304a; --accent: #c4304a; --accent-ink: #ffffff;
+  --key-white: #e9e7eb; --key-black: #0c0b0d; --key-edge: #57525d; --key-text: #55515b;
+  --right: #6fa5f7; --right-dark: #3f76cf; --right-ink: #0a1526;
+  --left: #f5a35c; --left-dark: #cf7429; --left-ink: #22130a;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --stage: #19171b; --lane: #131114; --line: #3b373f; --faint: #96919c;
+  --bar: #232026; --ink: #f3f1f5; --soft: #b3aeb9; --edge: #4a4550; --button: #2f2b33;
+  --felt: #c4304a; --accent: #c4304a; --accent-ink: #ffffff;
+  --key-white: #e9e7eb; --key-black: #0c0b0d; --key-edge: #57525d; --key-text: #55515b;
+  --right: #6fa5f7; --right-dark: #3f76cf; --right-ink: #0a1526;
+  --left: #f5a35c; --left-dark: #cf7429; --left-ink: #22130a;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bar); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow: hidden; }
+h1, h2, h3, p { margin: 0; }
+
+button, .file {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 8px;
+  background: var(--button); color: var(--ink); font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover, .file:hover { border-color: var(--soft); }
+:focus-visible, .file:focus-within { outline: 3px solid var(--right); outline-offset: 2px; }
+input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+.app { display: flex; flex-direction: column; height: 100%; }
+.top { display: flex; align-items: center; gap: 8px; padding: 8px 16px; }
+.title { flex: 1; }
+.title h1 { font-size: 20px; line-height: 1.2; font-weight: 650; }
+.title p { font-size: 14px; color: var(--soft); }
+.title h1, .title p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.warn { border-color: var(--accent); }
+.stage { flex: 1; width: 100%; min-height: 0; display: block; touch-action: manipulation; cursor: pointer; }
+
+.transport { display: grid; grid-template-columns: auto minmax(120px, 280px) auto; justify-content: space-between; align-items: center; gap: 0 24px; padding: 0 16px 8px; }
+.seek { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+.seek output { flex: none; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.buttons, .hands { display: flex; gap: 8px; }
+.play { width: 64px; padding: 0; display: grid; place-items: center; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.play svg { width: 22px; fill: currentColor; }
+.speed { display: flex; align-items: center; gap: 12px; }
+.speed span { flex: none; width: 6.6em; }
+.speed b { font-variant-numeric: tabular-nums; }
+.hand[aria-pressed='true'] { border-color: transparent; }
+.hand.right[aria-pressed='true'] { background: var(--right); color: var(--right-ink); }
+.hand.left[aria-pressed='true'] { background: var(--left); color: var(--left-ink); }
+.hand[aria-pressed='false'] { color: var(--soft); text-decoration: line-through; }
+
+dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 0; border: 1px solid var(--edge); border-radius: 12px; background: var(--bar); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+.dialog-body { display: grid; gap: 14px; padding: 16px; }
+.dialog-body header { display: flex; justify-content: space-between; align-items: center; }
+.dialog-body h2 { font-size: 20px; }
+.dialog-body h3 { font-size: 16px; }
+.quiet { border-color: transparent; background: none; }
+.file { display: grid; place-items: center; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.hint { font-size: 14px; color: var(--soft); }
+.error { color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; }
+.songs, .issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.songs button { width: 100%; display: grid; grid-template-columns: 1fr 6em 4em; gap: 8px; align-items: center; text-align: start; }
+.songs span { color: var(--soft); font-size: 14px; }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend { padding: 0 0 4px; font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.choices label, .check { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.check { justify-content: space-between; }
+.check input, .choices input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+
+@media (max-width: 600px) {
+  .transport { grid-template-columns: auto auto; gap: 0 12px; padding: 0 12px 10px; }
+  .speed { grid-column: 1 / -1; grid-row: 2; }
+  .top { padding: 8px 12px; }
+  .top button { padding: 0 12px; }
+}
+/* A phone on its side: give the notes the height. */
+@media (max-height: 480px) and (min-width: 601px) {
+  .top { padding-block: 4px; }
+  .title { display: flex; gap: 10px; align-items: baseline; }
+  .transport { grid-template-columns: auto minmax(100px, 1fr) minmax(170px, 1fr) auto; gap: 0 14px; padding-bottom: 4px; }
+  .seek { grid-column: 2; grid-row: 1; }
+  .speed { gap: 6px; }
+}
