@@ -27,6 +27,8 @@ export class Player {
   private anchor = 0;
   /** The music holds here until the limit moves. */
   private limit = Infinity;
+  /** Playing ends here. */
+  private end = Infinity;
   /** Called when the position jumps, or the song or hands change. */
   onMove?: () => void;
   private nextNote = 0;
@@ -77,8 +79,10 @@ export class Player {
     return now - (this.ctx?.outputLatency || 0) * this.state.speed;
   }
 
-  async play() {
+  /** Plays on from here, to the end of the song or until a position. */
+  async play(until = Infinity) {
     if (this.state.playing || this.starting || !this.song) return;
+    this.end = until;
     this.starting = true;
     try {
       if (!this.ctx) {
@@ -161,7 +165,7 @@ export class Player {
     if (!song || !ctx || !synth) return;
     const { speed, hands } = this.state;
     const now = this.now();
-    if (now >= song.durationSec) {
+    if (now >= Math.min(song.durationSec, this.end)) {
       this.pause();
       return;
     }
@@ -175,7 +179,7 @@ export class Player {
     });
     for (; this.nextNote < song.notes.length; this.nextNote++) {
       const note = song.notes[this.nextNote];
-      if (note.startSec > horizon || note.startSec >= this.limit) break;
+      if (note.startSec > horizon || note.startSec >= Math.min(this.limit, this.end - 0.001)) break;
       if (!hands[note.hand]) continue;
       const voice = synth.press(note.midi, Math.max(audioTime(note.startSec), ctx.currentTime));
       this.voices.push({ end: note.endSec, hand: note.hand, voice });

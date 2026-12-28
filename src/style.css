@@ -2,7 +2,7 @@
   color-scheme: light;
   --stage: #ffffff; --lane: #f2f2f4; --line: #d3d3d9; --faint: #6d6b74;
   --bar: #f7f7f8; --ink: #1d1b20; --soft: #5f5c66; --edge: #cfced5; --button: #ffffff;
-  --felt: #a3182f; --accent: #a3182f; --accent-ink: #ffffff;
+  --felt: #a3182f; --accent: #a3182f; --accent-text: #a3182f; --accent-ink: #ffffff;
   --key-white: #ffffff; --key-black: #26242a; --key-edge: #a9a7b0; --key-text: #5f5c66;
   --right: #2f6fd6; --right-dark: #1c4c9e; --right-ink: #ffffff;
   --left: #f0913e; --left-dark: #c0621a; --left-ink: #22130a;
@@ -14,7 +14,7 @@
   color-scheme: dark;
   --stage: #19171b; --lane: #131114; --line: #3b373f; --faint: #96919c;
   --bar: #232026; --ink: #f3f1f5; --soft: #b3aeb9; --edge: #4a4550; --button: #2f2b33;
-  --felt: #c4304a; --accent: #c4304a; --accent-ink: #ffffff;
+  --felt: #c4304a; --accent: #c4304a; --accent-text: #ff8c9e; --accent-ink: #ffffff;
   --key-white: #e9e7eb; --key-black: #0c0b0d; --key-edge: #57525d; --key-text: #55515b;
   --right: #6fa5f7; --right-dark: #3f76cf; --right-ink: #0a1526;
   --left: #f5a35c; --left-dark: #cf7429; --left-ink: #22130a;
@@ -25,7 +25,7 @@
   color-scheme: dark;
   --stage: #19171b; --lane: #131114; --line: #3b373f; --faint: #96919c;
   --bar: #232026; --ink: #f3f1f5; --soft: #b3aeb9; --edge: #4a4550; --button: #2f2b33;
-  --felt: #c4304a; --accent: #c4304a; --accent-ink: #ffffff;
+  --felt: #c4304a; --accent: #c4304a; --accent-text: #ff8c9e; --accent-ink: #ffffff;
   --key-white: #e9e7eb; --key-black: #0c0b0d; --key-edge: #57525d; --key-text: #55515b;
   --right: #6fa5f7; --right-dark: #3f76cf; --right-ink: #0a1526;
   --left: #f5a35c; --left-dark: #cf7429; --left-ink: #22130a;
@@ -105,4 +105,56 @@ legend { padding: 0 0 4px; font-weight: 600; }
   .speed { gap: 6px; }
 }
 
-.midi { display: grid; gap: 4px; }
+.piano { display: grid; gap: 6px; }
+.listening { font-size: 14px; color: var(--soft); }
+.listening::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--wrong); }
+@media (max-width: 600px) { .listening { font-size: 0; } }
+
+.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.main:disabled { opacity: 0.5; cursor: default; }
+.file.more { background: var(--button); border-color: var(--edge); color: var(--ink); }
+a { color: inherit; }
+progress { width: 100%; accent-color: var(--accent); }
+.pages { margin: 0; padding: 0 0 0 1.4em; }
+.pages li::marker { color: var(--soft); }
+.pages li > span { display: inline-block; width: calc(100% - 6.5em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.field { display: grid; gap: 4px; font-weight: 500; }
+.field input { min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--stage); color: var(--ink); font: inherit; }
+.tempo { grid-template-columns: 1fr 6em; align-items: center; gap: 12px; }
+.claude { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--edge); border-radius: 10px; }
+.review, .review section { display: grid; gap: 12px; }
+.changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.changes li { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--edge); border-radius: 10px; }
+.changes h4 { margin: 0; font-size: 16px; display: flex; justify-content: space-between; }
+.changes h4 span { font-weight: 400; font-size: 14px; color: var(--soft); }
+/* The page stays white in dark mode, because it is a photo of paper. */
+.printed { width: 100%; max-height: 240px; border-radius: 6px; background: #fff; }
+/* What belongs to the measures on either side. */
+.printed rect { fill: #fff; opacity: 0.7; }
+.compare { display: grid; gap: 8px; }
+.compare figure { margin: 0; }
+.compare figcaption { font-size: 14px; color: var(--soft); }
+.roll { width: 100%; background: var(--lane); border-radius: 4px; }
+.roll line { stroke: var(--line); }
+.roll text { font: 600 10px system-ui, sans-serif; }
+.roll .right rect { fill: var(--right); }
+.roll .right text { fill: var(--right-ink); }
+.roll .left rect { fill: var(--left); }
+.roll .left text { fill: var(--left-ink); }
+.roll .changed rect { stroke: var(--ink); stroke-width: 2; }
+
+.edit { display: grid; gap: 12px; }
+.turn { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.turn button { padding: 0; font-size: 22px; }
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tools button { padding: 0 2px; font-size: 14px; }
+.edit .buttons { flex-wrap: wrap; }
+.edit button:disabled { opacity: 0.45; cursor: default; }
+.field select { min-height: 44px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--stage); color: var(--ink); font: inherit; }
+.editor { max-height: 300px; overflow-y: auto; border-radius: 4px; }
+.editor .roll { display: block; cursor: cell; touch-action: pan-y; }
+.editor g[role='button'] { cursor: pointer; }
+.roll .black { fill: var(--stage); }
+.roll .fine { opacity: 0.45; }
+.roll .other { opacity: 0.3; pointer-events: none; }
+.edit .hand { text-decoration: none; }

@@ -82,6 +82,19 @@ it('wants every note of both hands when the app plays both', async () => {
   expect(player.now()).toBeCloseTo(beat);
 });
 
+it('moves on by ear when most of a big chord was heard', async () => {
+  player.setHand('right', true);
+  practice.setWait(true);
+  await player.play();
+  pass(3);
+  expect([...practice.wanted()].sort()).toEqual([48, 55, 64]);
+  practice.press(64, true);
+  expect([...practice.wanted()].sort()).toEqual([48, 55]);
+  practice.press(48, true);
+  pass(3);
+  expect(player.now()).toBeCloseTo(beat);
+});
+
 it('flows on without a stop when a note is played slightly early, but not far too early', async () => {
   practice.setWait(true);
   await player.play();

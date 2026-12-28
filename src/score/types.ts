@@ -21,6 +21,8 @@ export interface Bar {
   number: string;
   start: number;
   startSec: number;
+  /** Index into Song.sourceMeasures. */
+  source: number;
 }
 
 /**
