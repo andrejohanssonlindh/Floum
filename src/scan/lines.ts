@@ -22,6 +22,8 @@ export interface Area {
 }
 
 export interface Scan {
+  /** What to call the song when the score doesn't say. */
+  title: string;
   xml: string;
   pages: PagePicture[];
   places: Place[];
@@ -37,6 +39,7 @@ export interface Line {
 }
 
 export function findLines(places: Place[], pages: PagePicture[]): Line[] {
+  if (!pages.length) return [];
   const groups: number[][] = [];
   let last: Place | undefined;
   places.forEach((place, i) => {

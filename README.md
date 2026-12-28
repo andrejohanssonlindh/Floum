@@ -6,7 +6,8 @@ Give it photos or a PDF of sheet music, or a MusicXML file, the format that most
 
 ## What it does
 
-- Scans printed sheet music from photos and PDFs. This part needs the server below.
+- Scans printed sheet music from photos and PDFs, on [your own computer](#scan-on-your-own-computer).
+- Lets you correct notes by hand, next to a picture of the printed measure, and save the song as a file.
 - Can have Claude compare the scan with the page. Each correction is marked, with the printed measure next to
   it, and can be undone. Optional, and needs your own Anthropic API key.
 - Opens `.musicxml`, `.xml` and `.mxl` files. These are read in the browser and never uploaded.
@@ -23,20 +24,50 @@ Keyboard shortcuts: Space plays and pauses, the left and right arrows move by on
 
 On an iPhone, the ring/silent switch can also silence the app.
 
-## Run it
+## Scan on your own computer
 
-### Everything, with Docker
+You scan and correct a song on your computer, and save it as a song file. That file then plays in the app on any
+device, without the scanner.
+
+1. On this repository's GitHub page, choose **Code**, then **Download ZIP**, and unpack it.
+2. Start it:
+   - **Windows:** double-click `start.bat`. If Windows warns about an unknown publisher, choose **More info**, then
+     **Run anyway**.
+   - **Mac** with an Apple chip and macOS 15 or newer: open Terminal, type `sh ` with a space after it, drag
+     `start.command` into the window and press Enter. (macOS blocks double-clicking it, because it isn't signed.)
+   - **Linux:** run `./start.command`.
+3. The first start asks to install [uv](https://docs.astral.sh/uv/), a free tool that fetches everything else, and
+   then downloads several hundred megabytes. After that, it starts in a few seconds and opens in your browser.
+4. Choose **Songs**, **Scan sheet music**, and pick your photos or PDF. A page takes 10 to 30 seconds on four
+   processor cores and 1.6 GB of memory. No graphics card is needed.
+5. Choose **Correct notes by hand**, go through the measures, and then **Save the song**.
+
+Correcting by hand covers pitch, timing, length, and adding and removing notes and measures. It can't add ties, or a
+measure that the scan missed. For those, open the saved file in [MuseScore](https://musescore.org), which is free, and
+export it as MusicXML.
+
+On an Intel Mac, or if you prefer Docker:
 
 ```sh
 docker build -t floum .
-docker run --rm -p 8080:8080 floum
+docker run --rm -p 8080:8080 floum   # then open http://localhost:8080
 ```
 
-Then open http://localhost:8080. Reading a page takes 10 to 30 seconds on four processor cores and 1.6 GB of memory.
-No graphics card is needed. Browsers allow the microphone and MIDI only on `localhost` or over `https`, so another
-device in the house can scan and play, but not listen.
+## Play your songs anywhere
 
-### Without Docker
+- **Songs that are free to share:** name the file after the song and upload it to the [`songs`](songs) folder on
+  GitHub. The app lists it under **Songs**. This repository is public, so anyone can download what is in it.
+- **All other songs:** keep the file on your device, or in your own cloud storage, and open it with **Open a MusicXML
+  file**. It isn't uploaded anywhere.
+
+### Publish the app with GitHub Pages
+
+`.github/workflows/publish.yml` publishes the app after every change to `main`, but only once Pages is turned on.
+To turn it on, open **Settings**, **Pages**, and choose **GitHub Actions** as the source. Then open **Actions**,
+**Publish**, **Run workflow**. The address will be `https://<owner>.github.io/<repository>/`. The published app has
+everything but the scanner.
+
+## Develop it
 
 Needs Node.js 22 or newer, and [uv](https://docs.astral.sh/uv/) for the scanning server.
 
@@ -51,8 +82,6 @@ cd server
 uv run uvicorn floum_scan.app:app   # the scanning server; `npm run dev` finds it by itself
 uv run pytest                       # run its tests
 ```
-
-The first scan downloads homr's models, about 170 MB.
 
 ### Settings
 
@@ -71,6 +100,7 @@ The first scan downloads homr's models, about 170 MB.
 | `src/ui` | Draws the notes and keyboard, and the controls |
 | `src/scan` | Sends pages to the server, has Claude check the result, and applies corrections |
 | `server` | Turns photos and PDFs into MusicXML with [homr](https://github.com/liebharc/homr) |
+| `songs` | Songs that are served with the app |
 | `src/examples` | Example songs, written by `npm run examples` |
 
 ## How scanning works
@@ -80,6 +110,7 @@ The first scan downloads homr's models, about 170 MB.
 2. For each line of music, the app sends Claude the picture and homr's reading of it, and gets back the hands that
    were read wrong. `src/scan/check.ts` drops answers that don't fit the measure.
 3. `src/scan/measures.ts` always builds the corrected score from homr's own, so undoing a correction leaves no trace.
+   Corrections made by hand go the same way.
 
 homr was right in most measures but its mistakes usually still add up, so counting beats doesn't find them.
 It can't read the tempo, which is why the app asks for it.

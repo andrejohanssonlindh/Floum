@@ -15,7 +15,7 @@ const places: Place[] = [
   { page: 1, box: [600, 200, 800, 400] },
 ];
 const page = { url: '', width: 1000, height: 1400 };
-const scan: Scan = { xml: '', pages: [page, page], places, readings: ['1', '2', '3', '4', '5'].map(reading), unreadPages: [] };
+const scan: Scan = { title: '', xml: '', pages: [page, page], places, readings: ['1', '2', '3', '4', '5'].map(reading), unreadPages: [] };
 const lines = findLines(places, scan.pages);
 const answer = (part: Partial<Answer>): Answer => ({ corrections: [], barsNotOnPage: [], unsure: [], tempos: [], ...part });
 const note = (start: string, length: string, ...pitches: string[]) => ({ start, length, pitches, tie: 'none' as const });
@@ -74,7 +74,7 @@ describe('readAnswer', () => {
 
   it('removes a measure that is not on the page', () => {
     const { changes } = read({ barsNotOnPage: [2], corrections: [correction(2, note('0', '2', 'C5'))] });
-    expect(changes).toEqual([{ id: '2', measure: 1, reason: 'This measure is not on the page.', status: 'new' }]);
+    expect(changes).toEqual([{ id: '2', measure: 1, reason: 'This measure is not on the page.', by: 'claude', status: 'new' }]);
   });
 
   it('keeps only tempos that can be played', () => {

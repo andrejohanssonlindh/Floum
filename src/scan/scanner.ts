@@ -66,6 +66,7 @@ export async function scanPages(files: File[], onStep: (step: Step) => void, sig
           return { width, height, url: URL.createObjectURL(picture) };
         }));
         return {
+          title: 'Scanned music',
           xml: message.musicxml, pages, places: message.measures,
           readings: readMeasures(message.musicxml), unreadPages: message.unreadPages,
         };

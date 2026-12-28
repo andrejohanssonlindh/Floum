@@ -115,7 +115,7 @@ export function readAnswer(answer: Answer, line: Line, scan: Scan): Findings {
   const inLine = (bar: number) => line.measures.includes(bar - 1);
   const gone = new Set(answer.barsNotOnPage.filter(inLine));
   for (const bar of gone) {
-    findings.changes.push({ id: `${bar}`, measure: bar - 1, reason: 'This measure is not on the page.', status: 'new' });
+    findings.changes.push({ id: `${bar}`, measure: bar - 1, reason: 'This measure is not on the page.', by: 'claude', status: 'new' });
   }
   const seen = new Set<string>();
   for (const { bar, hand, notes, reason } of answer.corrections) {
@@ -131,7 +131,7 @@ export function readAnswer(answer: Answer, line: Line, scan: Scan): Findings {
     if (!makesSense || end(after) > Math.max(reading.nominal, end(before))) {
       findings.unsure.push({ measure: bar - 1, question: `Claude found a mistake here but could not write it out: ${reason}` });
     } else if (fingerprint(before) !== fingerprint(after)) {
-      findings.changes.push({ id, measure: bar - 1, replace: { hand: hand as Hand, before, after }, reason, status: 'new' });
+      findings.changes.push({ id, measure: bar - 1, replace: { hand: hand as Hand, before, after }, reason, by: 'claude', status: 'new' });
     }
   }
   for (const { bar, question } of answer.unsure) if (inLine(bar)) findings.unsure.push({ measure: bar - 1, question });

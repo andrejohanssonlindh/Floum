@@ -29,6 +29,7 @@ export interface Change {
   /** Undefined removes the measure, for one that isn't on the page. */
   replace?: { hand: Hand; before: Sound[]; after: Sound[] };
   reason: string;
+  by: 'claude' | 'you';
   status: 'new' | 'kept' | 'undone';
 }
 
@@ -45,6 +46,15 @@ export function midiOf(pitch: string): number | undefined {
   const midi = 12 * (Number(match[3]) + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[match[1]]! + alter;
   return midi >= 21 && midi <= 108 ? midi : undefined;
 }
+
+const NAMES = {
+  sharps: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'],
+  flats: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'],
+};
+
+/** Names a key the way the key signature would, with sharps or with flats. */
+export const pitchOfKey = (midi: number, fifths: number) =>
+  `${NAMES[fifths < 0 ? 'flats' : 'sharps'][midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 export function parseScore(xml: string): Document {
   return new DOMParser().parseFromString(xml, 'application/xml');
@@ -314,6 +324,17 @@ export interface Tempo {
   quarterNotesPerMinute: number;
 }
 
+/** A speed that is already written here would win over the new one. */
+function removeTempo(el: Element) {
+  if (el.tagName === 'sound') el.removeAttribute('tempo');
+  if (el.tagName !== 'direction') return;
+  for (const sound of kids(el, 'sound')) sound.removeAttribute('tempo');
+  const types = kids(el, 'direction-type');
+  const marks = types.filter((type) => kids(type, 'metronome').length);
+  if (marks.length && marks.length === types.length) el.remove();
+  else for (const mark of marks) mark.remove();
+}
+
 /** Applies the changes that haven't been undone, and the tempos, to the score as homr read it. */
 export function correctedScore(xml: string, changes: Change[], tempos: Tempo[]): string {
   const doc = parseScore(xml);
@@ -323,6 +344,7 @@ export function correctedScore(xml: string, changes: Change[], tempos: Tempo[]):
   for (const { measure, quarterNotesPerMinute } of tempos) {
     const target = staves[0].measures[measure];
     if (!target) continue;
+    for (const { el, at } of itemsOf(target, TICKS).items) if (!at) removeTempo(el);
     const sound = doc.createElement('sound');
     sound.setAttribute('tempo', String(quarterNotesPerMinute));
     const attributes = kids(target, 'attributes')[0];

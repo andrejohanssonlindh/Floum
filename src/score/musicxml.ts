@@ -359,7 +359,7 @@ export function parseMusicXml(xml: string, options: { parts?: string[]; fallback
   let position = 0;
   for (const index of unfold(measures.map((m) => m.flow))) {
     const m = measures[index];
-    bars.push({ number: m.number, start: position, startSec: 0 });
+    bars.push({ number: m.number, start: position, startSec: 0, source: index });
     tempos.push({ at: position, tempo: tempoAt[index] });
     for (const t of m.tempos) tempos.push({ at: position + t.at, tempo: t.tempo });
     for (const n of m.notes) raw.push({ ...n, start: Math.max(0, position + n.start), source: index });

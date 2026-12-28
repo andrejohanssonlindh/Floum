@@ -23,8 +23,8 @@ export function ScanPages({ scan, onDone }: { scan: ScanState; onDone: () => voi
   if (ready === false) {
     return (
       <p className="hint">
-        Scanning needs the Floum server, and this copy of the app isn't connected to one.{' '}
-        <a href="https://github.com/andrejohanssonlindh/floum#run-it" target="_blank" rel="noreferrer">How to run it</a>
+        Scanning runs on your own computer, with a version of Floum that you start there.{' '}
+        <a href="https://github.com/andrejohanssonlindh/floum#scan-on-your-own-computer" target="_blank" rel="noreferrer">How to start it</a>
       </p>
     );
   }
@@ -62,7 +62,7 @@ export function ScanPages({ scan, onDone }: { scan: ScanState; onDone: () => voi
       )}
       {scan.error && <p className="error" role="alert">{scan.error}</p>}
       <p className="hint">
-        Works best with printed music, one flat and sharp page per photo. The pages are sent to the Floum server, which deletes them
+        Works best with printed music, one flat and sharp page per photo. The pages go to the Floum scanner, which deletes them
         when it has read them.
       </p>
       <p className="hint">

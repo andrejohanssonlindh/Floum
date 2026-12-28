@@ -14,6 +14,8 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=9", "httpx2"]
+# Node.js, so that start.py can build the app without anything else being installed.
+app = ["nodejs-wheel-binaries>=24,<25"]
 
 [tool.setuptools]
 packages = ["floum_scan"]

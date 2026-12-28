@@ -1,33 +1,11 @@
+import { useState } from 'react';
 import type { Issue } from '../score/types';
-import { areaOf, type Line, type Scan } from './lines';
+import { EditMeasure } from './EditMeasure';
+import type { Line, Scan } from './lines';
 import { fingerprint, midiOf, type Change, type Sound } from './measures';
+import { pretty, PrintedMeasure } from './PrintedMeasure';
 import { TICKS } from './ticks';
 import { useLines, type ScanState } from './useScan';
-
-/** A measure as it is printed on the page. */
-function PrintedMeasure({ scan, lines, measure }: { scan: Scan; lines: Line[]; measure: number }) {
-  const line = lines.find((l) => l.measures.includes(measure));
-  if (!line) return null;
-  const { page, x, y, width, height } = areaOf(line, scan.places, measure);
-  // A bar line is printed a little before the first note that follows it.
-  const starts = (i: number) => {
-    const box = line.measures.includes(i) ? scan.places[i].box : null;
-    return box && box[0] - scan.pages[page].width * 0.015;
-  };
-  const from = line.measures[0] === measure ? x : starts(measure) ?? x;
-  const to = starts(measure + 1) ?? x + width;
-  const picture = scan.pages[page];
-  return (
-    <svg className="printed" viewBox={`${x} ${y} ${width} ${height}`} role="img"
-      aria-label={`Measure ${scan.readings[measure].number} on page ${page + 1}`}>
-      <image href={picture.url} width={picture.width} height={picture.height} />
-      <rect width={Math.max(0, from)} height={picture.height} />
-      <rect x={to} width={Math.max(0, picture.width - to)} height={picture.height} />
-    </svg>
-  );
-}
-
-const pretty = (pitch: string) => pitch.replace('##', '𝄪').replace('#', '♯').replace(/^(.)bb/, '$1𝄫').replace(/^(.)b/, '$1♭');
 
 /** One hand's notes from left to right, with the ones that differ from the other reading outlined. */
 function Notes({ title, sounds, other, hand, nominal, range }: {
@@ -63,7 +41,9 @@ function Notes({ title, sounds, other, hand, nominal, range }: {
   );
 }
 
-function ChangeCard({ change, scan, lines, decide }: { change: Change; scan: Scan; lines: Line[]; decide: ScanState['decide'] }) {
+function ChangeCard({ change, scan, lines, decide, onEdit }: {
+  change: Change; scan: Scan; lines: Line[]; decide: ScanState['decide']; onEdit: (measure: number) => void;
+}) {
   const { replace, status, measure } = change;
   const reading = scan.readings[measure];
   const pitches = replace ? [...replace.before, ...replace.after].flatMap((s) => s.pitches.map((p) => midiOf(p) ?? 60)) : [];
@@ -73,14 +53,14 @@ function ChangeCard({ change, scan, lines, decide }: { change: Change; scan: Sca
     <li>
       <h4>
         Measure {reading.number}{replace && twoHands && `, ${replace.hand} hand`}
-        {status !== 'new' && <span>{status === 'kept' ? 'Kept' : 'Undone'}</span>}
+        {(status === 'undone' || (status === 'kept' && change.by === 'claude')) && <span>{status === 'kept' ? 'Kept' : 'Undone'}</span>}
       </h4>
-      <p>{change.reason}</p>
+      {change.reason && <p>{change.reason}</p>}
       <PrintedMeasure scan={scan} lines={lines} measure={measure} />
       {replace && pitches.length > 0 && (
         <div className="compare">
-          <Notes title="Scan" sounds={replace.before} other={replace.after} hand={replace.hand} nominal={reading.nominal} range={range} />
-          <Notes title="Claude" sounds={replace.after} other={replace.before} hand={replace.hand} nominal={reading.nominal} range={range} />
+          <Notes title="Before" sounds={replace.before} other={replace.after} hand={replace.hand} nominal={reading.nominal} range={range} />
+          <Notes title={change.by === 'claude' ? 'Claude' : 'You'} sounds={replace.after} other={replace.before} hand={replace.hand} nominal={reading.nominal} range={range} />
         </div>
       )}
       <div className="buttons">
@@ -88,6 +68,7 @@ function ChangeCard({ change, scan, lines, decide }: { change: Change; scan: Sca
         {status === 'undone'
           ? <button onClick={() => decide(change.id, 'kept')}>Use the correction</button>
           : <button onClick={() => decide(change.id, 'undone')}>Undo</button>}
+        <button onClick={() => onEdit(measure)}>Edit</button>
       </div>
     </li>
   );
@@ -129,13 +110,26 @@ function ClaudeCheck({ state }: { state: ScanState }) {
   );
 }
 
-export function ReviewScan({ state, issues, tempo, onSave }: {
-  state: ScanState; issues: Issue[]; tempo: number; onSave: () => void;
+export function ReviewScan({ state, issues, tempo, current, listening, onListen, onSave }: {
+  state: ScanState; issues: Issue[]; tempo: number;
+  /** The measure being played, which is the likeliest one to correct. */
+  current: () => number;
+  listening: boolean;
+  onListen: (measure: number) => void;
+  onSave: () => void;
 }) {
   const { scan, changes, unsure, unchecked, tempoMark } = state.review!;
   const lines = useLines(scan);
   const measureNamed = (number: string) => scan.readings.findIndex((r) => r.number === number);
+  const isScan = scan.pages.length > 0;
+  const [editing, setEditing] = useState<number>();
   const fresh = changes.filter((c) => c.status === 'new').length;
+  if (editing !== undefined) {
+    return <EditMeasure state={state} lines={lines} measure={editing} listening={listening} go={setEditing}
+      onListen={() => onListen(editing)} onDone={() => setEditing(undefined)} />;
+  }
+  const byYou = changes.filter((c) => c.by === 'you');
+  const byClaude = changes.filter((c) => c.by === 'claude');
   return (
     <div className="review">
       {scan.unreadPages.length > 0 && (
@@ -152,23 +146,24 @@ export function ReviewScan({ state, issues, tempo, onSave }: {
           }}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
-      <p className="hint">
+      {isScan && <p className="hint">
         {!tempoMark
           ? 'The scan can\'t read the tempo, so set it here if the page has one.'
           : tempoMark.numberIsPrinted
             ? `Read by Claude from “${tempoMark.marking}”.`
             : `The page says “${tempoMark.marking}” without a number, so this is Claude's suggestion.`}
-      </p>
-      <ClaudeCheck state={state} />
+      </p>}
+      <button className="main" onClick={() => setEditing(current())}>Correct notes by hand</button>
+      {isScan && <ClaudeCheck state={state} />}
       {state.error && <p className="error" role="alert">{state.error}</p>}
 
-      {changes.length > 0 && (
+      {byClaude.length > 0 && (
         <section>
           <h3>Corrected by Claude</h3>
           <p className="hint">These are already in the song. Outlined notes are the ones that differ.</p>
           {fresh > 1 && <button onClick={state.keepAll}>Keep all {fresh}</button>}
           <ul className="changes">
-            {changes.map((c) => <ChangeCard key={c.id} change={c} scan={scan} lines={lines} decide={state.decide} />)}
+            {byClaude.map((c) => <ChangeCard key={c.id} change={c} scan={scan} lines={lines} decide={state.decide} onEdit={setEditing} />)}
           </ul>
         </section>
       )}
@@ -182,7 +177,10 @@ export function ReviewScan({ state, issues, tempo, onSave }: {
                 <h4>Measure {scan.readings[measure].number}</h4>
                 <p>{question}</p>
                 <PrintedMeasure scan={scan} lines={lines} measure={measure} />
-                <div className="buttons"><button onClick={() => state.settle(i)}>Dismiss</button></div>
+                <div className="buttons">
+                  <button onClick={() => setEditing(measure)}>Edit</button>
+                  <button onClick={() => state.settle(i)}>Dismiss</button>
+                </div>
               </li>
             ))}
             {issues.map(({ measure, message }, i) => (
@@ -190,14 +188,24 @@ export function ReviewScan({ state, issues, tempo, onSave }: {
                 <h4>Measure {measure}</h4>
                 <p>{message}</p>
                 <PrintedMeasure scan={scan} lines={lines} measure={measureNamed(measure)} />
+                <div className="buttons"><button onClick={() => setEditing(Math.max(0, measureNamed(measure)))}>Edit</button></div>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {!unchecked.length && !changes.length && !unsure.length && !issues.length && <p>Nothing was found to correct.</p>}
-      <button onClick={onSave}>Save as MusicXML</button>
-      <p className="hint">A scan is gone when you close the app. Save it to open it again later, or to edit it in a notation app such as MuseScore.</p>
+      {byYou.length > 0 && (
+        <section>
+          <h3>Corrected by you</h3>
+          <ul className="changes">
+            {byYou.map((c) => <ChangeCard key={c.id} change={c} scan={scan} lines={lines} decide={state.decide} onEdit={setEditing} />)}
+          </ul>
+        </section>
+      )}
+      {isScan && !unchecked.length && !changes.length && !unsure.length && !issues.length && <p>Nothing was found to correct.</p>}
+      <button onClick={onSave}>Save the song</button>
+      <p className="hint">Your work is gone when you close the app, so save it as a song file (MusicXML). You can open that file here again, on any device, or in a
+        notation app such as MuseScore.</p>
     </div>
   );
 }

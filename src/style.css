@@ -142,3 +142,19 @@ progress { width: 100%; accent-color: var(--accent); }
 .roll .left rect { fill: var(--left); }
 .roll .left text { fill: var(--left-ink); }
 .roll .changed rect { stroke: var(--ink); stroke-width: 2; }
+
+.edit { display: grid; gap: 12px; }
+.turn { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.turn button { padding: 0; font-size: 22px; }
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tools button { padding: 0 2px; font-size: 14px; }
+.edit .buttons { flex-wrap: wrap; }
+.edit button:disabled { opacity: 0.45; cursor: default; }
+.field select { min-height: 44px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--stage); color: var(--ink); font: inherit; }
+.editor { max-height: 300px; overflow-y: auto; border-radius: 4px; }
+.editor .roll { display: block; cursor: cell; touch-action: pan-y; }
+.editor g[role='button'] { cursor: pointer; }
+.roll .black { fill: var(--stage); }
+.roll .fine { opacity: 0.45; }
+.roll .other { opacity: 0.3; pointer-events: none; }
+.edit .hand { text-decoration: none; }

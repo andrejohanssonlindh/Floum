@@ -22,7 +22,7 @@ const XML = score(
 const sound = (start: string, length: string, ...pitches: string[]): Sound =>
   ({ start: fromFraction(start)!, length: fromFraction(length)!, pitches, tie: 'none' });
 const change = (measure: number, replace?: Change['replace'], status: Change['status'] = 'new'): Change =>
-  ({ id: String(measure), measure, replace, reason: '', status });
+  ({ id: String(measure), measure, replace, reason: '', by: 'claude', status });
 const heard = (xml: string) => parseMusicXml(xml).notes.map((n) => [n.midi, +n.start.toFixed(3), +n.duration.toFixed(3), n.hand]);
 
 describe('ticks', () => {
@@ -100,5 +100,13 @@ describe('correctedScore', () => {
   it('sets the tempo', () => {
     const song = parseMusicXml(correctedScore(XML, [], [{ measure: 0, quarterNotesPerMinute: 72 }]));
     expect([song.tempo, song.tempoIsGuess]).toEqual([72, false]);
+  });
+
+  it('sets the tempo of a score that already has one', () => {
+    const marks = `<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>50</per-minute></metronome></direction-type>
+      <sound tempo="50"/></direction><sound tempo="60"/>`;
+    const marked = score(marks + note('D5', 6, 1), note('E5', 6, 1));
+    const song = parseMusicXml(correctedScore(marked, [], [{ measure: 0, quarterNotesPerMinute: 72 }]));
+    expect([song.tempo, song.durationSec]).toEqual([72, 5]);
   });
 });
