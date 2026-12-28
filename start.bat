@@ -9,6 +9,8 @@ echo Floum needs uv, a free tool from Astral that fetches the scanner's parts (h
 set "answer="
 set /p "answer=Install it now? [y/n] "
 if /i not "%answer%"=="y" exit /b 1
+rem Started from PowerShell 7, the older PowerShell would look for its modules in the wrong place.
+set "PSModulePath="
 powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/install.ps1 | iex"
 if errorlevel 1 goto failed
 
